@@ -3,6 +3,8 @@
 #include <iostream>
 #include <vector>
 #include <string_view>
+#include <fstream>
+#include <sstream>
 
 #ifndef GLFW_INCLUDE_NONE
 #define GLFW_INCLUDE_NONE
@@ -17,14 +19,28 @@ namespace lst {
     inline void printf(lst::string text) {
         std::cout << text << "\n";
     }
+
+    inline std::string loadFile(const char* filename) {
+        std::ifstream file(filename);
+
+        if (!file.is_open()) {
+            std::cout << "cant open the file: " << filename << std::endl;
+            return "";
+        }
+
+        std::stringstream puffer;
+        puffer << file.rdbuf();
+        return puffer.str();
+    }
         
     namespace Window {
 
         enum WindowFlags : unsigned int {
-            LITE_RESIABLE = 0
+            LITE_RESIABLE = 0,
+            LITE_LINIAR_COLOR = 1
         };
 
-        unsigned int flags[64] = {};
+        inline unsigned int flags[64] = {};
 
         inline unsigned int widht = 0;
         inline unsigned int height = 0;
@@ -169,14 +185,121 @@ namespace lst {
                 glBindVertexArray(0);
             }
 
-            inline void createMAshader() {                // ist extra für spizielle Shader und sachen wie VBO extra
-                //
+            inline void createMAshader(lst::string nameVertex, lst::string nameFrag, std::vector<float> vertices, std::vector<unsigned int> sizes) {                // ist extra für spizielle Shader und sachen wie VBO extra
+                std::string vertexShaderSourc_e = loadFile(nameVertex);
+                std::string fragmentShaderSourc_e = loadFile(nameFrag);
+
+                const char* vertexShaderSource = vertexShaderSourc_e.c_str();
+                const char* fragmentShaderSource = fragmentShaderSourc_e.c_str();
+
+                unsigned int vertexShader = glCreateShader(GL_VERTEX_SHADER);
+                unsigned int fragmentShader = glCreateShader(GL_FRAGMENT_SHADER);
+
+                glShaderSource(vertexShader, 1, &vertexShaderSource, NULL);
+                glShaderSource(fragmentShader, 1, &fragmentShaderSource, NULL);
+
+                glCompileShader(vertexShader);
+                glCompileShader(fragmentShader);
+
+                int success;
+                char infoLog[512];
+                glGetShaderiv(vertexShader, GL_COMPILE_STATUS, &success);
+                if (!success) {
+                    glGetShaderInfoLog(vertexShader, 512, nullptr, infoLog);
+                    std::cout << "VERTEX SHADER FEHLER:\n" << infoLog << "\n";
+                }
+
+                glGetShaderiv(fragmentShader, GL_COMPILE_STATUS, &success);
+                if (!success) {
+                    glGetShaderInfoLog(fragmentShader, 512, nullptr, infoLog);
+                    std::cout << "FRAGMENT SHADER FEHLER:\n" << infoLog << "\n";
+                }
+
+                // Und direkt nach glLinkProgram(ShaderProgram); :
+                glGetProgramiv(ShaderProgram, GL_LINK_STATUS, &success);
+                if (!success) {
+                    glGetProgramInfoLog(ShaderProgram, 512, nullptr, infoLog);
+                    std::cout << "SHADER LINK FEHLER:\n" << infoLog << "\n";
+                }
+
+                ShaderProgram = glCreateProgram();
+
+                glAttachShader(ShaderProgram, vertexShader);
+                glAttachShader(ShaderProgram, fragmentShader);
+
+                glLinkProgram(ShaderProgram);
+
+                glDeleteShader(vertexShader);
+                glDeleteShader(fragmentShader);
+
+                // langweilig af
+
+                glGenVertexArrays(1, &VAO);
+                glGenBuffers(1, &VBO);
+
+                glBindVertexArray(VAO);
+
+                glBindBuffer(GL_ARRAY_BUFFER, VBO);
+                glBufferData(GL_ARRAY_BUFFER, vertices.size() * sizeof(float), vertices.data(), GL_STATIC_DRAW);
+
+                unsigned int totalFloats = 0;
+                for (unsigned int s : sizes) {
+                    totalFloats += s;
+                }
+                vertexCount = static_cast<int>(vertices.size() / totalFloats);
+
+                size_t offsetFloats = 0;
+                for (size_t i = 0; i < sizes.size(); ++i) {
+                    glVertexAttribPointer(static_cast<GLuint>(i), sizes[i], GL_FLOAT, GL_FALSE, totalFloats * sizeof(float), (void*)(offsetFloats * sizeof(float)));
+                    glEnableVertexAttribArray(static_cast<GLuint>(i));
+
+                    offsetFloats += sizes[i];
+
+                }
+
+
+
+                glBindBuffer(GL_ARRAY_BUFFER, 0);
+                glBindVertexArray(0);
+            }
+
+            inline void setShaderValue1a(const char* ValueName, float value) {
+                glUseProgram(ShaderProgram);
+                int loc = glGetUniformLocation(ShaderProgram, ValueName);
+                glUniform1f(loc, value);
+            }
+
+            inline void setShaderValue2a(const char* ValueName, float value1, float value2) {
+                glUseProgram(ShaderProgram);
+                int loc = glGetUniformLocation(ShaderProgram, ValueName);
+                glUniform2f(loc, value1, value2);
+            }
+
+            inline void setShaderValue2v(const char* ValueName, const std::vector<float>& values) {
+                glUseProgram(ShaderProgram);
+                int loc = glGetUniformLocation(ShaderProgram, ValueName);
+                glUniform2fv(loc, 1, values.data());
+            }
+
+            inline void setShaderValue3a(const char* ValueName, float value1, float value2, float value3) {
+                glUseProgram(ShaderProgram);
+                int loc = glGetUniformLocation(ShaderProgram, ValueName);
+                glUniform3f(loc, value1, value2, value3);
+            }
+
+            inline void setShaderValue3v(const char* ValueName, std::vector<float> values) {
+                glUseProgram(ShaderProgram);
+                int loc = glGetUniformLocation(ShaderProgram, ValueName);
+                glUniform3fv(loc, 1, values.data());
             }
         };
 
         inline void liteEnable(WindowFlags flag) {
             if (flag == LITE_RESIABLE) {
                 flags[0] = 1;
+            }
+            if (flag == LITE_LINIAR_COLOR) {
+                flags[1] = 1;
             }
         }
 
@@ -196,7 +319,9 @@ namespace lst {
             glfwWindowHint(GLFW_CONTEXT_VERSION_MINOR, 3);
             glfwWindowHint(GLFW_OPENGL_PROFILE, GLFW_OPENGL_CORE_PROFILE);
 
-            glfwWindowHint(GLFW_SRGB_CAPABLE, GLFW_TRUE);
+            if (!flags[1]) {
+                glfwWindowHint(GLFW_SRGB_CAPABLE, GLFW_TRUE);
+            }
 
             window = glfwCreateWindow(Widht_, Height_, name, nullptr, nullptr);
 
@@ -220,7 +345,12 @@ namespace lst {
                 return 0;
             } 
 
-            glEnable(GL_FRAMEBUFFER_SRGB);
+            glEnable(GL_BLEND);
+            glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
+
+            if (!flags[1]) {
+                glEnable(GL_FRAMEBUFFER_SRGB);
+            }
 
             glViewport(0, 0, static_cast<int>(Widht_), static_cast<int>(Height_));
 
