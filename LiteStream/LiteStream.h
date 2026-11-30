@@ -5,6 +5,7 @@
 #include <string_view>
 #include <fstream>
 #include <sstream>
+#include <chrono>
 
 #ifndef GLFW_INCLUDE_NONE
 #define GLFW_INCLUDE_NONE
@@ -47,6 +48,9 @@ namespace lst {
         inline lst::string windowname = nullptr;
 
         inline GLFWwindow* window = nullptr;
+
+        inline std::string WindowName;
+
  
         struct Shader {
             unsigned int VBO = 0;
@@ -293,6 +297,22 @@ namespace lst {
                 glUniform3fv(loc, 1, values.data());
             }
         };
+        inline float getFPS(float dt) {
+            return (dt > 0.0f) ? (1.0f / dt) : 0.0f;
+        }
+
+        inline void Update(float dt) {
+            std::string title = WindowName + " - FPS: " + std::to_string(static_cast<int>(getFPS(dt)));
+            glfwSetWindowTitle(window, title.c_str());
+        }
+
+        inline float getDeltaTime() {
+            static auto last = std::chrono::steady_clock::now();
+            auto now = std::chrono::steady_clock::now();
+            float dt = std::chrono::duration<float>(now - last).count();
+            last = now;
+            return dt;
+        }
 
         inline void liteEnable(WindowFlags flag) {
             if (flag == LITE_RESIABLE) {
