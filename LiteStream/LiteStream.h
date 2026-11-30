@@ -11,8 +11,14 @@
 #define GLFW_INCLUDE_NONE
 #endif
 
+#ifndef STB_IMAGE_IMPLEMENTATION
+#define STB_IMAGE_IMPLEMENTATION
+#endif
+
 #include <GLFW/glfw3.h>
 #include <glad.h>
+#include "../../../include/stb_image.h"
+
 
 namespace lst {
     using string = const char*;
@@ -38,7 +44,8 @@ namespace lst {
 
         enum WindowFlags : unsigned int {
             LITE_RESIABLE = 0,
-            LITE_LINIAR_COLOR = 1
+            LITE_LINIAR_COLOR = 1,
+            LITE_MAXIMALE_HERTZ = 2
         };
 
         inline unsigned int flags[64] = {};
@@ -51,7 +58,47 @@ namespace lst {
 
         inline std::string WindowName;
 
- 
+        inline int Wait = 0;
+
+        struct texture {
+            unsigned int ID;
+            int height = 0;
+            int widht = 0;
+            int nrChannels = 0;
+
+            inline int load(lst::string path) { // this will load the texture
+                stbi_set_flip_vertically_on_load(true);
+                unsigned char* data = stbi_load(path, &widht, &height, &nrChannels, 4);
+                if (!data) {
+                    std::cout << "Textur Fehler: " << path << " -> Grund: " << stbi_failure_reason() << "\n";
+                    return false;
+                }
+
+
+                GLenum format = (nrChannels == 4) ? GL_RGBA : GL_RGB;
+
+                glGenTextures(1, &ID);
+                glBindTexture(GL_TEXTURE_2D, ID);
+
+                glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_REPEAT);
+                glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_REPEAT);
+                glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR);
+                glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
+
+                glTexImage2D(GL_TEXTURE_2D, 0, format, widht, height, 0, format, GL_UNSIGNED_BYTE, data);
+                glGenerateMipmap(GL_TEXTURE_2D);
+
+                stbi_image_free(data);
+                glBindTexture(GL_TEXTURE_2D, 0);
+                return true;
+            }
+
+            inline void bind(unsigned int slot = 0) const {
+                glActiveTexture(GL_TEXTURE0 + slot);
+                glBindTexture(GL_TEXTURE_2D, ID);
+            }
+        };
+
         struct Shader {
             unsigned int VBO = 0;
             unsigned int VAO = 0;
@@ -232,6 +279,7 @@ namespace lst {
                 glAttachShader(ShaderProgram, fragmentShader);
 
                 glLinkProgram(ShaderProgram);
+                glGetProgramiv(ShaderProgram, GL_LINK_STATUS, &success);
 
                 glDeleteShader(vertexShader);
                 glDeleteShader(fragmentShader);
@@ -302,8 +350,19 @@ namespace lst {
         }
 
         inline void Update(float dt) {
-            std::string title = WindowName + " - FPS: " + std::to_string(static_cast<int>(getFPS(dt)));
-            glfwSetWindowTitle(window, title.c_str());
+            static float time;
+            time += dt;
+            if (time > 0.74f) {
+                std::string title = WindowName + " - FPS: " + std::to_string(static_cast<int>(getFPS(dt)));
+                glfwSetWindowTitle(window, title.c_str());
+
+                time = 0.0f;
+            }
+            
+        }
+
+        inline int isKeyPressed(int key) {
+            return glfwGetKey(window, key) == GLFW_PRESS;
         }
 
         inline float getDeltaTime() {
@@ -321,6 +380,9 @@ namespace lst {
             if (flag == LITE_LINIAR_COLOR) {
                 flags[1] = 1;
             }
+            if (flag == LITE_MAXIMALE_HERTZ) {
+                Wait = 1;
+            }
         }
 
         inline void framebuffer_size_callback(GLFWwindow* win, int widht, int height) {
@@ -334,6 +396,8 @@ namespace lst {
                 printf("cant initialize GLFW");
                 return 0;
             }
+
+            WindowName = name;
 
             glfwWindowHint(GLFW_CONTEXT_VERSION_MAJOR, 3);
             glfwWindowHint(GLFW_CONTEXT_VERSION_MINOR, 3);
@@ -355,7 +419,7 @@ namespace lst {
             }
 
             glfwMakeContextCurrent(window);
-            glfwSwapInterval(1);
+            glfwSwapInterval(Wait);
 
             if (!gladLoadGLLoader((GLADloadproc)glfwGetProcAddress)) {
                 printf("cant initialize GLAD");
