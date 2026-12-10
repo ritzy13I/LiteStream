@@ -45,7 +45,8 @@ namespace lst {
         enum WindowFlags : unsigned int {
             LITE_RESIABLE = 0,
             LITE_LINIAR_COLOR = 1,
-            LITE_MAXIMALE_HERTZ = 2
+            LITE_MAXIMALE_HERTZ = 2,
+            LITE_FPS_TITLE = 3
         };
 
         inline unsigned int flags[64] = {};
@@ -59,6 +60,7 @@ namespace lst {
         inline std::string WindowName;
 
         inline int Wait = 0;
+        inline float FPS_TITEL_WAIT_TIME = 0.75f;
 
         struct texture {
             unsigned int ID;
@@ -75,7 +77,7 @@ namespace lst {
                 }
 
 
-                GLenum format = (nrChannels == 4) ? GL_RGBA : GL_RGB;
+                GLenum format = GL_RGBA;
 
                 glGenTextures(1, &ID);
                 glBindTexture(GL_TEXTURE_2D, ID);
@@ -352,9 +354,11 @@ namespace lst {
         inline void Update(float dt) {
             static float time;
             time += dt;
-            if (time > 0.74f) {
-                std::string title = WindowName + " - FPS: " + std::to_string(static_cast<int>(getFPS(dt)));
-                glfwSetWindowTitle(window, title.c_str());
+            if (time > FPS_TITEL_WAIT_TIME) {
+                if (flags[2]) {
+                    std::string title = WindowName + " - FPS: " + std::to_string(static_cast<int>(getFPS(dt)));
+                    glfwSetWindowTitle(window, title.c_str());
+                }
 
                 time = 0.0f;
             }
@@ -373,7 +377,7 @@ namespace lst {
             return dt;
         }
 
-        inline void liteEnable(WindowFlags flag) {
+        inline void liteEnable(WindowFlags flag) {          // LITE_FPS_TITLE is not finished.
             if (flag == LITE_RESIABLE) {
                 flags[0] = 1;
             }
@@ -382,6 +386,9 @@ namespace lst {
             }
             if (flag == LITE_MAXIMALE_HERTZ) {
                 Wait = 1;
+            }
+            if (flag == LITE_FPS_TITLE) {
+                flags[2] = 1;
             }
         }
 
