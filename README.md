@@ -10,3 +10,7 @@ i already made this game once but in scratch (the "programming" for kids)
 
 10th december 2026
 so maybe i will add an lua feature so instead of coding in c++ you can also code in lua
+
+22th december 2026
+So I will take a break from LiteStream and c++ i want to make an compiler in rust ,
+if i really do this there will be probeply a new project by me
